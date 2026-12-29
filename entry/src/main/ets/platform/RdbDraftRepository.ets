@@ -453,12 +453,14 @@ export class RdbDraftRepository implements DraftRepository, SyncRepository {
   }
 
   private async loadState(store: relationalStore.RdbStore): Promise<void> {
+    const populatedKeys = new Set<string>();
     const resultSet = await store.querySql('SELECT state_key, state_value FROM sync_state');
     try {
       if (resultSet.goToFirstRow()) {
         do {
           const key = resultSet.getString(resultSet.getColumnIndex('state_key'));
           const value = resultSet.getString(resultSet.getColumnIndex('state_value'));
+          if (value.length > 0) populatedKeys.add(key);
           if (key === 'client_id') this.clientId = value;
           if (key === 'cursor') this.cursor = value;
           if (key === 'server_epoch') this.serverEpoch = value;
@@ -476,9 +478,9 @@ export class RdbDraftRepository implements DraftRepository, SyncRepository {
     if (this.cursor.length === 0) this.cursor = '0';
     if (this.baseUrl.length === 0) this.baseUrl = DEFAULT_BASE_URL;
     if (this.aiBaseUrl.length === 0) this.aiBaseUrl = DEFAULT_AI_BASE_URL;
-    await this.persistState('cursor', this.cursor);
-    await this.persistState('base_url', this.baseUrl);
-    await this.persistState('ai_base_url', this.aiBaseUrl);
+    if (!populatedKeys.has('cursor')) await this.persistState('cursor', this.cursor);
+    if (!populatedKeys.has('base_url')) await this.persistState('base_url', this.baseUrl);
+    if (!populatedKeys.has('ai_base_url')) await this.persistState('ai_base_url', this.aiBaseUrl);
   }
 
   private async loadDrafts(store: relationalStore.RdbStore): Promise<void> {
